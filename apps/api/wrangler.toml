@@ -1,0 +1,16 @@
+name = "coachos-api"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "coachos_db"
+database_id = "<PRODUCTION_D1_DATABASE_ID>"
+migrations_dir = "drizzle"
+
+[vars]
+APP_ENV = "production"
+BETA_FREE_UNLOCK = "true"
+CORS_ORIGIN = "https://coachos.pages.dev"
+AI_BASE_URL = "https://api.deepseek.com/v1"
+AI_MODEL = "deepseek-chat"

@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --gym-bg: #0a0a0a;
+    --gym-surface: #141414;
+    --gym-surface-elevated: #1c1c1c;
+    --gym-border: #2a2a2a;
+    --gym-primary: #eab308;
+    --gym-primary-hover: #facc15;
+    --gym-primary-muted: #3d3600;
+    --gym-text: #fafafa;
+    --gym-text-muted: #a3a3a3;
+    --gym-text-dim: #737373;
+    --gym-success: #22c55e;
+    --gym-warning: #f59e0b;
+    --gym-danger: #ef4444;
+    --gym-info: #3b82f6;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-gym-bg text-gym-text min-h-screen;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  * {
+    @apply border-gym-border;
+  }
+
+  ::selection {
+    @apply bg-gym-primary/30 text-gym-text;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-gym-surface;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gym-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gym-text-dim;
+  }
+
+  /* Focus visible for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-gym-primary ring-offset-2 ring-offset-gym-bg;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-gym-primary text-gym-bg hover:bg-gym-primary-hover active:scale-[0.98] shadow-glow;
+  }
+
+  .btn-secondary {
+    @apply btn bg-gym-surface-elevated text-gym-text hover:bg-gym-border active:scale-[0.98];
+  }
+
+  .btn-danger {
+    @apply btn bg-gym-danger/20 text-gym-danger hover:bg-gym-danger/30 active:scale-[0.98];
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent text-gym-text-muted hover:bg-gym-surface-elevated hover:text-gym-text active:scale-[0.98];
+  }
+
+  .card {
+    @apply bg-gym-surface border rounded-2xl p-4;
+  }
+
+  .card-elevated {
+    @apply card bg-gym-surface-elevated shadow-lg;
+  }
+
+  .input {
+    @apply w-full bg-gym-surface-elevated border rounded-xl px-4 py-3 text-gym-text placeholder-gym-text-dim transition-all duration-200 focus:border-gym-primary focus:ring-2 focus:ring-gym-primary/20;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-gym-text-muted mb-1.5;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-primary {
+    @apply badge bg-gym-primary/20 text-gym-primary;
+  }
+
+  .badge-success {
+    @apply badge bg-gym-success/20 text-gym-success;
+  }
+
+  .badge-warning {
+    @apply badge bg-gym-warning/20 text-gym-warning;
+  }
+
+  .badge-danger {
+    @apply badge bg-gym-danger/20 text-gym-danger;
+  }
+
+  .divider {
+    @apply h-px bg-gym-border my-4;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-area-inset-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*", "tailwind.config.js", "postcss.config.js", "index.html"],
+  "exclude": ["node_modules", "dist", "vite.config.ts"]
+}

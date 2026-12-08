@@ -1,0 +1,29 @@
+{
+  "name": "@coachos/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "wrangler d1 migrations apply coachos_db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply coachos_db --remote",
+    "db:studio": "drizzle-kit studio",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "hono": "^4.6.14",
+    "drizzle-orm": "^0.36.4",
+    "jose": "^5.9.6",
+    "zod": "^3.23.8",
+    "@coachos/shared": "^0.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241127.0",
+    "drizzle-kit": "^0.28.1",
+    "wrangler": "^3.90.0"
+  }
+}
