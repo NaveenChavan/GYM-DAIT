@@ -1,4 +1,5 @@
 import type {
+  AllergyFlag,
   BudgetTier,
   DietType,
   KitchenSetup,
@@ -12,6 +13,10 @@ import type {
  * Every macro block is per `servingLabel`. `dietTypes` uses the inclusive
  * Indian convention: vegetarian foods are also valid for eggetarian and
  * non-vegetarian users; eggs are valid for eggetarian and non-vegetarian.
+ *
+ * Allergen tags are based on common ingredients. Jain-safe excludes root
+ * vegetables (potato, onion, garlic, carrot, etc.), fermented foods,
+ * and certain other restrictions per Jain dietary principles.
  */
 
 export interface IndianFoodSeed {
@@ -27,6 +32,10 @@ export interface IndianFoodSeed {
   kitchenTags: readonly KitchenSetup[];
   glycemicIndex: number;
   budgetTier: BudgetTier;
+  /** Allergens present in this food. Used for allergy filtering. */
+  allergens: readonly AllergyFlag[];
+  /** True if this food is suitable for a strict Jain diet (no root vegetables, no fermented foods, etc.). */
+  jainSafe: boolean;
 }
 
 export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
@@ -43,6 +52,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge'],
     glycemicIndex: 55,
     budgetTier: 'budget',
+    allergens: ['gluten'],
+    jainSafe: true,
   },
   {
     id: 'toned_milk',
@@ -57,6 +68,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 30,
     budgetTier: 'budget',
+    allergens: ['milk'],
+    jainSafe: true,
   },
   {
     id: 'paneer',
@@ -71,6 +84,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 27,
     budgetTier: 'moderate',
+    allergens: ['milk'],
+    jainSafe: true,
   },
   {
     id: 'curd',
@@ -85,6 +100,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'hostel_mess'],
     glycemicIndex: 35,
     budgetTier: 'budget',
+    allergens: ['milk'],
+    jainSafe: false, // Fermented
   },
   {
     id: 'whole_egg',
@@ -99,6 +116,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 0,
     budgetTier: 'budget',
+    allergens: ['egg'],
+    jainSafe: false, // Animal product
   },
   {
     id: 'egg_white',
@@ -113,6 +132,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 0,
     budgetTier: 'budget',
+    allergens: ['egg'],
+    jainSafe: false, // Animal product
   },
   {
     id: 'chicken_breast',
@@ -127,6 +148,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'hostel_mess'],
     glycemicIndex: 0,
     budgetTier: 'moderate',
+    allergens: [],
+    jainSafe: false, // Animal product
   },
   {
     id: 'soya_chunks',
@@ -141,6 +164,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 15,
     budgetTier: 'budget',
+    allergens: ['soy'],
+    jainSafe: true,
   },
   {
     id: 'moong_dal',
@@ -155,6 +180,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 29,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'toor_dal',
@@ -169,6 +196,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 29,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'chana',
@@ -183,6 +212,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 28,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'rajma',
@@ -197,6 +228,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 24,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'wheat_roti',
@@ -211,6 +244,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 62,
     budgetTier: 'budget',
+    allergens: ['gluten'],
+    jainSafe: true,
   },
   {
     id: 'white_rice',
@@ -225,6 +260,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 73,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'peanut_butter',
@@ -239,6 +276,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge'],
     glycemicIndex: 14,
     budgetTier: 'moderate',
+    allergens: ['peanut'],
+    jainSafe: true,
   },
   {
     id: 'banana',
@@ -253,6 +292,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 51,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'whey_protein',
@@ -267,6 +308,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 0,
     budgetTier: 'moderate',
+    allergens: ['milk', 'soy'],
+    jainSafe: true,
   },
   {
     id: 'ghee',
@@ -281,6 +324,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 0,
     budgetTier: 'moderate',
+    allergens: ['milk'],
+    jainSafe: true,
   },
   {
     id: 'roasted_peanuts',
@@ -295,6 +340,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 14,
     budgetTier: 'budget',
+    allergens: ['peanut'],
+    jainSafe: true,
   },
   {
     id: 'sprouts',
@@ -309,6 +356,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge'],
     glycemicIndex: 25,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: false, // Sprouted = fermented/germinated
   },
   {
     id: 'poha',
@@ -323,6 +372,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 68,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'idli',
@@ -337,6 +388,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'hostel_mess'],
     glycemicIndex: 70,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: false, // Fermented
   },
   {
     id: 'multigrain_bread',
@@ -351,6 +404,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 54,
     budgetTier: 'moderate',
+    allergens: ['gluten', 'soy'],
+    jainSafe: true,
   },
   {
     id: 'brown_rice',
@@ -365,6 +420,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 68,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'sweet_potato',
@@ -379,6 +436,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 63,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: false, // Root vegetable
   },
   {
     id: 'potato_boiled',
@@ -393,6 +452,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 78,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: false, // Root vegetable
   },
   {
     id: 'masoor_dal',
@@ -407,6 +468,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 30,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'chole',
@@ -421,6 +484,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 28,
     budgetTier: 'moderate',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'fish_rohu',
@@ -435,6 +500,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'hostel_mess'],
     glycemicIndex: 0,
     budgetTier: 'moderate',
+    allergens: ['fish'],
+    jainSafe: false, // Animal product
   },
   {
     id: 'besan',
@@ -449,6 +516,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 44,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'ragi_roti',
@@ -463,6 +532,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 54,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'bajra_roti',
@@ -477,6 +548,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 55,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'jowar_roti',
@@ -491,6 +564,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 62,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: true,
   },
   {
     id: 'sambar',
@@ -505,6 +580,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'hostel_mess'],
     glycemicIndex: 40,
     budgetTier: 'budget',
+    allergens: [],
+    jainSafe: false, // Contains tamarind, often has onion/garlic
   },
   {
     id: 'almonds',
@@ -519,6 +596,8 @@ export const INDIAN_FOODS: readonly IndianFoodSeed[] = [
     kitchenTags: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     glycemicIndex: 15,
     budgetTier: 'flexible',
+    allergens: ['tree_nut'],
+    jainSafe: true,
   },
 ];
 

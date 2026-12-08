@@ -1,4 +1,5 @@
 import type {
+  AllergyFlag,
   BudgetTier,
   DaysPerWeek,
   DietType,
@@ -144,4 +145,14 @@ export const BUDGET_OPTIONS: readonly Option<BudgetTier>[] = [
   { value: 'budget', label: 'Budget' },
   { value: 'moderate', label: 'Moderate' },
   { value: 'flexible', label: 'Flexible' },
+];
+
+export const ALLERGY_OPTIONS: readonly Option<AllergyFlag>[] = [
+  { value: 'milk', label: 'Milk / Dairy' },
+  { value: 'peanut', label: 'Peanut' },
+  { value: 'tree_nut', label: 'Tree Nuts' },
+  { value: 'soy', label: 'Soy' },
+  { value: 'gluten', label: 'Gluten / Wheat' },
+  { value: 'egg', label: 'Egg' },
+  { value: 'fish', label: 'Fish / Shellfish' },
 ];

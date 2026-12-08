@@ -69,6 +69,23 @@ export const InjuryFlagSchema = z.enum([
   'wrist',
 ]);
 
+export const AllergyFlagSchema = z.enum([
+  'milk',
+  'peanut',
+  'tree_nut',
+  'soy',
+  'gluten',
+  'egg',
+  'fish',
+]);
+export type AllergyFlag = z.infer<typeof AllergyFlagSchema>;
+
+export const AllergyFlagsSchema = z
+  .array(AllergyFlagSchema)
+  .max(7)
+  .default([])
+  .refine(hasUniqueValues, 'Duplicate allergy flag');
+
 export const MedicalSafetyModeSchema = z.enum([
   'standard',
   'modified_recovery',
@@ -76,6 +93,8 @@ export const MedicalSafetyModeSchema = z.enum([
 ]);
 
 export const DietTypeSchema = z.enum(['veg', 'eggetarian', 'non_veg']);
+
+export const JainDietSchema = z.boolean().default(false);
 
 export const KitchenSetupSchema = z.enum([
   'home_food',
@@ -128,6 +147,7 @@ export const OnboardingInputSchema = z
     weightKg: z.number().finite().min(30).max(350),
     healthConditions: HealthConditionsSchema,
     injuryFlags: InjuryFlagsSchema,
+    allergyFlags: AllergyFlagsSchema,
     medicalDisclaimerAccepted: z.boolean().default(false),
     goal: GoalSchema,
     experienceLevel: ExperienceLevelSchema,
@@ -142,6 +162,7 @@ export const OnboardingInputSchema = z
     sbdWorkingWeights: SbdWorkingWeightsSchema.optional(),
     trackingMode: TrackingModeSchema,
     dietType: DietTypeSchema,
+    jainDiet: JainDietSchema,
     kitchenSetup: KitchenSetupSchema,
     mealsPerDay: MealsPerDaySchema.default(4),
     budgetTier: BudgetTierSchema.default('moderate'),

@@ -112,6 +112,7 @@ export const clientProfiles = sqliteTable(
     priorityMusclesJson: text('priority_muscles_json').notNull().default('[]'),
     healthConditionsJson: text('health_conditions_json').notNull().default('[]'),
     injuryFlagsJson: text('injury_flags_json').notNull().default('[]'),
+    allergyFlagsJson: text('allergy_flags_json').notNull().default('[]'),
     medicalDisclaimerAccepted: integer('medical_disclaimer_accepted')
       .notNull()
       .default(0),
@@ -121,6 +122,7 @@ export const clientProfiles = sqliteTable(
       .notNull()
       .default('standard'),
     dietType: text('diet_type', { enum: ['veg', 'eggetarian', 'non_veg'] }).notNull(),
+    jainDiet: integer('jain_diet').notNull().default(0),
     kitchenSetup: text('kitchen_setup', {
       enum: ['home_food', 'bachelor_no_fridge', 'hostel_mess'],
     }).notNull(),

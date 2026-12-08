@@ -76,6 +76,9 @@ export const ProfileViewSchema = z.object({
   priorityMuscles: z.array(z.string()),
   healthConditions: z.array(z.string()),
   injuryFlags: z.array(z.string()),
+  allergyFlags: z.array(
+    z.enum(['milk', 'peanut', 'tree_nut', 'soy', 'gluten', 'egg', 'fish']),
+  ),
   medicalDisclaimerAccepted: z.boolean(),
   medicalSafetyMode: z.enum([
     'standard',
@@ -83,6 +86,7 @@ export const ProfileViewSchema = z.object({
     'restricted_general',
   ]),
   dietType: z.enum(['veg', 'eggetarian', 'non_veg']),
+  jainDiet: z.boolean(),
   kitchenSetup: z.enum(['home_food', 'bachelor_no_fridge', 'hostel_mess']),
   mealsPerDay: z.number().int(),
   budgetTier: z.enum(['budget', 'moderate', 'flexible']),
@@ -131,10 +135,10 @@ export const ActivePlansResponseSchema = z.object({
 export const OnboardingResponseSchema = z.object({
   profile: ProfileViewSchema.nullable(),
   workoutPlan: WorkoutPlanSchema,
-  dietPlan: DietPlanSchema,
+  dietPlan: DietPlanSchema.nullable(),
   planIds: z.object({
     workoutPlanId: z.string().min(1),
-    dietPlanId: z.string().min(1),
+    dietPlanId: z.string().min(1).nullable(),
   }),
   approvalStatus: z.enum(['auto_active', 'draft_pending_coach']),
   dietSource: z.string().min(1),

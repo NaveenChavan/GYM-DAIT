@@ -40,6 +40,7 @@ profileRoutes.post('/onboarding', requireAuth, async (c) => {
   const user = c.get('user');
   const db = getDb(c.env.DB);
 
+  const bmi = input.weightKg / Math.pow(input.heightCm / 100, 2);
   const macros = calculateMacros({
     gender: input.gender,
     age: input.age,
@@ -62,25 +63,33 @@ profileRoutes.post('/onboarding', requireAuth, async (c) => {
     priorityMuscles: input.priorityMuscles,
     healthConditions: input.healthConditions,
     injuryFlags: input.injuryFlags,
+    age: input.age,
+    bmi,
   });
 
-  const dietResult = await assembleDietPlan(
-    {
-      dailyTarget: {
-        calories: macros.targetCalories,
-        proteinG: macros.targetProteinG,
-        carbsG: macros.targetCarbsG,
-        fatsG: macros.targetFatsG,
-        fiberG: macros.targetFiberG,
+  // Pregnancy blocks calorie targets entirely: no diet plan is generated.
+  let dietResult: Awaited<ReturnType<typeof assembleDietPlan>> | null = null;
+  if (!macros.safety.blocksCalorieTargets) {
+    dietResult = await assembleDietPlan(
+      {
+        dailyTarget: {
+          calories: macros.targetCalories,
+          proteinG: macros.targetProteinG,
+          carbsG: macros.targetCarbsG,
+          fatsG: macros.targetFatsG,
+          fiberG: macros.targetFiberG,
+        },
+        dietType: input.dietType,
+        kitchenSetup: input.kitchenSetup,
+        lowGiMode: macros.safety.lowGiMode,
+        budgetTier: input.budgetTier,
+        mealsPerDay: input.mealsPerDay,
+        allergyFlags: input.allergyFlags,
+        jainDiet: input.jainDiet,
       },
-      dietType: input.dietType,
-      kitchenSetup: input.kitchenSetup,
-      lowGiMode: macros.safety.lowGiMode,
-      budgetTier: input.budgetTier,
-      mealsPerDay: input.mealsPerDay,
-    },
-    c.env,
-  );
+      c.env,
+    );
+  }
 
   const activeCoachLink = await db
     .select({ id: coachClients.id })
@@ -115,9 +124,11 @@ profileRoutes.post('/onboarding', requireAuth, async (c) => {
     injuryFlagsJson: JSON.stringify(
       input.injuryFlags.filter((injury) => injury !== 'none'),
     ),
+    allergyFlagsJson: JSON.stringify(input.allergyFlags),
     medicalDisclaimerAccepted: input.medicalDisclaimerAccepted ? 1 : 0,
     medicalSafetyMode: macros.safety.mode,
     dietType: input.dietType,
+    jainDiet: input.jainDiet ? 1 : 0,
     kitchenSetup: input.kitchenSetup,
     mealsPerDay: input.mealsPerDay,
     budgetTier: input.budgetTier,
@@ -134,7 +145,11 @@ profileRoutes.post('/onboarding', requireAuth, async (c) => {
   const dietPlanId = crypto.randomUUID();
   const now = sql`(datetime('now'))`;
 
-  await db.batch([
+  // Mixed-table batch operations share the D1 batch item base type.
+  type BatchOp = Parameters<typeof db.batch>[0][number];
+  const batchOps: BatchOp[] = [];
+
+  batchOps.push(
     db
       .update(workoutPlans)
       .set({ isActive: 0, updatedAt: now })
@@ -170,16 +185,26 @@ profileRoutes.post('/onboarding', requireAuth, async (c) => {
       planJson: JSON.stringify(workoutPlan),
       coachingNotes: workoutPlan.safetyBanner || null,
     }),
-    db.insert(dietPlans).values({
-      id: dietPlanId,
-      clientId: user.id,
-      createdBy: user.id,
-      isActive: 1,
-      approvalStatus,
-      mealsJson: JSON.stringify(dietResult.plan),
-      lowGiMode: dietResult.plan.lowGiMode ? 1 : 0,
-    }),
-  ]);
+  );
+
+  // Only insert a diet plan when one was generated (pregnancy blocks it).
+  if (dietResult) {
+    batchOps.push(
+      db.insert(dietPlans).values({
+        id: dietPlanId,
+        clientId: user.id,
+        createdBy: user.id,
+        isActive: 1,
+        approvalStatus,
+        mealsJson: JSON.stringify(dietResult.plan),
+        lowGiMode: dietResult.plan.lowGiMode ? 1 : 0,
+      }),
+    );
+  }
+
+  await db.batch(
+    batchOps as [BatchOp, ...BatchOp[]],
+  );
 
   const savedProfile = await db
     .select()
@@ -192,11 +217,18 @@ profileRoutes.post('/onboarding', requireAuth, async (c) => {
     data: {
       profile: savedProfile ? serializeProfile(savedProfile) : null,
       workoutPlan,
-      dietPlan: dietResult.plan,
-      planIds: { workoutPlanId, dietPlanId },
+      dietPlan: dietResult?.plan ?? null,
+      planIds: {
+        workoutPlanId,
+        dietPlanId: dietResult ? dietPlanId : null,
+      },
       approvalStatus,
-      dietSource: dietResult.source,
-      dietFallbackReason: dietResult.fallbackReason,
+      dietSource: dietResult?.source ?? 'none',
+      dietFallbackReason:
+        dietResult?.fallbackReason ??
+        (macros.safety.isPregnancy
+          ? 'Pregnancy: diet plan generation blocked per safety rules'
+          : null),
     },
   });
 });

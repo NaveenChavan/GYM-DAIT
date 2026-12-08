@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
 import { and, eq, gte } from 'drizzle-orm';
-import { checkProgression } from '@coachos/shared';
+import {
+  buildSafetyBanner,
+  calculateBmi,
+  checkProgression,
+  evaluateSafetyGate,
+  type SafetyGateInput,
+} from '@coachos/shared';
 import { getDb } from '../db/client';
 import {
   clientProfiles,
@@ -79,6 +85,21 @@ planRoutes.get('/active', requireAuth, async (c) => {
     : null;
   const dietPlan = dietRow ? parseDietPlan(dietRow.mealsJson) : null;
 
+  // Recompute safety banner from CURRENT profile so coach edits / old plans cannot lose it
+  let recomputedSafetyBanner: string | null = null;
+  if (profileRow && workoutPlan) {
+    const healthConditions = JSON.parse(profileRow.healthConditionsJson) as string[];
+    const injuryFlags = JSON.parse(profileRow.injuryFlagsJson) as string[];
+    const bmi = calculateBmi(profileRow.weightKg, profileRow.heightCm);
+    const safety = evaluateSafetyGate({
+      healthConditions: healthConditions as SafetyGateInput['healthConditions'],
+      injuryFlags: injuryFlags as SafetyGateInput['injuryFlags'],
+      age: profileRow.age,
+      bmi,
+    });
+    recomputedSafetyBanner = buildSafetyBanner(safety);
+  }
+
   return c.json({
     ok: true,
     data: {
@@ -93,7 +114,10 @@ planRoutes.get('/active', requireAuth, async (c) => {
               currentWeek: workoutRow.currentWeek,
               isDeloadWeek: workoutRow.isDeloadWeek === 1,
               coachingNotes: workoutRow.coachingNotes,
-              plan: workoutPlan,
+              plan: {
+                ...workoutPlan,
+                safetyBanner: recomputedSafetyBanner ?? workoutPlan.safetyBanner,
+              },
             }
           : null,
       dietPlan:

@@ -3,6 +3,7 @@ import {
   type IndianFoodSeed,
 } from '../data/indianFoods.seed';
 import type {
+  AllergyFlag,
   BudgetTier,
   DietType,
   KitchenSetup,
@@ -34,6 +35,8 @@ export interface DietFallbackInput {
   lowGiMode: boolean;
   budgetTier?: BudgetTier;
   mealsPerDay?: MealsPerDay;
+  allergyFlags?: readonly AllergyFlag[];
+  jainDiet?: boolean;
 }
 
 const FOOD_BY_ID = new Map(
@@ -220,10 +223,26 @@ function isCompatible(
   food: IndianFoodSeed,
   input: DietFallbackInput,
 ): boolean {
-  return (
-    food.dietTypes.includes(input.dietType) &&
-    food.kitchenTags.includes(input.kitchenSetup)
-  );
+  if (!food.dietTypes.includes(input.dietType)) {
+    return false;
+  }
+  if (!food.kitchenTags.includes(input.kitchenSetup)) {
+    return false;
+  }
+  // Allergy filtering: exclude foods containing any of the user's allergens
+  if (input.allergyFlags && input.allergyFlags.length > 0) {
+    const hasAllergen = input.allergyFlags.some((allergen) =>
+      food.allergens.includes(allergen),
+    );
+    if (hasAllergen) {
+      return false;
+    }
+  }
+  // Jain diet filtering: only allow jainSafe foods
+  if (input.jainDiet && !food.jainSafe) {
+    return false;
+  }
+  return true;
 }
 
 function budgetRank(

@@ -1,5 +1,6 @@
-import { ChoiceGroup, SectionHeading } from './Fields';
+import { ChoiceGroup, CheckboxRow, SectionHeading } from './Fields';
 import {
+  ALLERGY_OPTIONS,
   BUDGET_OPTIONS,
   DIET_TYPE_OPTIONS,
   KITCHEN_OPTIONS,
@@ -47,6 +48,44 @@ export function StepDiet({ draft, update }: StepProps) {
         onChange={(value) => update('budgetTier', value)}
         columns={3}
       />
+
+      <div className="space-y-3">
+        <div className="font-medium text-sm">Allergens to avoid</div>
+        <div className="flex flex-wrap gap-2">
+          {ALLERGY_OPTIONS.map((option) => (
+            <label
+              key={option.value}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+                draft.allergyFlags.includes(option.value)
+                  ? 'bg-gym-primary text-gym-bg border-gym-primary'
+                  : 'bg-gym-surface border-gym-border hover:bg-gym-surface-elevated'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={draft.allergyFlags.includes(option.value)}
+                onChange={() =>
+                  update(
+                    'allergyFlags',
+                    draft.allergyFlags.includes(option.value)
+                      ? draft.allergyFlags.filter((a) => a !== option.value)
+                      : [...draft.allergyFlags, option.value],
+                  )
+                }
+                className="h-4 w-4 accent-gym-primary"
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <CheckboxRow
+        checked={draft.jainDiet}
+        onChange={(checked) => update('jainDiet', checked)}
+      >
+        Strict Jain diet (no root vegetables, no fermented foods, no onion/garlic)
+      </CheckboxRow>
 
       <div className="rounded-xl border border-gym-border bg-gym-surface p-3 text-xs leading-relaxed text-gym-text-dim">
         PCOS/PCOD automatically enables low-GI meal selection. Thyroid flags

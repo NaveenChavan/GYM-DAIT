@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Plus,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Utensils,
@@ -24,6 +25,8 @@ export function DietTrackerPage() {
   const dietPlan = data?.dietPlan ?? null;
   const plan = dietPlan?.plan ?? null;
   const target = plan?.dailyTarget ?? null;
+  const pregnancyBlocked =
+    data?.profile?.healthConditions.includes('pregnancy') ?? false;
   const logDate = localIsoDate();
   const diet = useDietLogs({ clientId: user?.id ?? null, logDate });
   const [unplannedOpen, setUnplannedOpen] = useState(false);
@@ -47,6 +50,13 @@ export function DietTrackerPage() {
         </div>
       ) : null}
 
+      {data?.workoutPlan?.plan.safetyBanner ? (
+        <div className="flex items-start gap-2 rounded-xl border border-gym-warning/40 bg-gym-warning/10 p-3 text-sm text-gym-warning">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{data.workoutPlan.plan.safetyBanner}</p>
+        </div>
+      ) : null}
+
       {loading ? (
         <div className="space-y-3">
           <div className="card h-32 animate-pulse bg-gym-surface" />
@@ -65,14 +75,30 @@ export function DietTrackerPage() {
       ) : null}
 
       {!loading && !error && !plan ? (
-        <div className="card space-y-3">
-          <p className="text-sm text-gym-text-muted">
-            Your diet plan has not been generated yet.
-          </p>
-          <Link to="/onboarding" className="btn-primary">
-            Complete onboarding
-          </Link>
-        </div>
+        pregnancyBlocked ? (
+          <div className="card space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-gym-warning" />
+              <h2 className="font-semibold">Nutrition guidance paused</h2>
+            </div>
+            <p className="text-sm text-gym-text-muted">
+              No diet plan is generated during pregnancy. Please follow your
+              doctor or registered dietitian for nutrition guidance.
+            </p>
+            <Link to="/" className="btn-secondary">
+              Back to dashboard
+            </Link>
+          </div>
+        ) : (
+          <div className="card space-y-3">
+            <p className="text-sm text-gym-text-muted">
+              Your diet plan has not been generated yet.
+            </p>
+            <Link to="/onboarding" className="btn-primary">
+              Complete onboarding
+            </Link>
+          </div>
+        )
       ) : null}
 
       {!loading && !error && plan && target ? (

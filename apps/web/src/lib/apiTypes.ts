@@ -78,9 +78,19 @@ export interface ProfileView {
   priorityMuscles: readonly string[];
   healthConditions: readonly string[];
   injuryFlags: readonly string[];
+  allergyFlags: readonly (
+    | 'milk'
+    | 'peanut'
+    | 'tree_nut'
+    | 'soy'
+    | 'gluten'
+    | 'egg'
+    | 'fish'
+  )[];
   medicalDisclaimerAccepted: boolean;
   medicalSafetyMode: 'standard' | 'modified_recovery' | 'restricted_general';
   dietType: 'veg' | 'eggetarian' | 'non_veg';
+  jainDiet: boolean;
   kitchenSetup: 'home_food' | 'bachelor_no_fridge' | 'hostel_mess';
   mealsPerDay: number;
   budgetTier: 'budget' | 'moderate' | 'flexible';
@@ -129,8 +139,8 @@ export interface ActivePlansResponse {
 export interface OnboardingResponse {
   profile: ProfileView | null;
   workoutPlan: WorkoutPlanJSON;
-  dietPlan: DietPlanJSON;
-  planIds: { workoutPlanId: string; dietPlanId: string };
+  dietPlan: DietPlanJSON | null;
+  planIds: { workoutPlanId: string; dietPlanId: string | null };
   approvalStatus: 'auto_active' | 'draft_pending_coach';
   dietSource: string;
   dietFallbackReason: string | null;

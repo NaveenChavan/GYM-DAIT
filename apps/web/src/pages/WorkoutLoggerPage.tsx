@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Dumbbell,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   WifiOff,
 } from 'lucide-react';
@@ -78,6 +79,13 @@ export function WorkoutLoggerPage() {
           <WifiOff className="h-4 w-4 shrink-0" />
           Offline — using your cached plan. Every set saves to this device and
           syncs when you reconnect.
+        </div>
+      ) : null}
+
+      {workoutPlan?.plan.safetyBanner ? (
+        <div className="flex items-start gap-2 rounded-xl border border-gym-warning/40 bg-gym-warning/10 p-3 text-sm text-gym-warning">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{workoutPlan.plan.safetyBanner}</p>
         </div>
       ) : null}
 

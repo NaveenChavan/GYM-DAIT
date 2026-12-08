@@ -3,7 +3,9 @@ import {
   ACTIVITY_MULTIPLIERS,
   CALORIE_FLOORS,
   DOCTOR_CLEARANCE_BANNER,
+  INDIAN_FOODS,
   MEDICAL_DISCLAIMER,
+  buildDietFallback,
   calculateAdjustedWeight,
   calculateBmi,
   calculateEnergyExpenditure,
@@ -351,7 +353,7 @@ describe('Energy expenditure', () => {
 
 describe('Medical safety gate', () => {
   it('keeps a profile with no flags in standard mode', () => {
-    const safety = evaluateSafetyGate({ healthConditions: [] });
+    const safety = evaluateSafetyGate({ healthConditions: [], age: 30, bmi: 22 });
 
     expect(safety.mode).toBe('standard');
     expect(safety.isRestricted).toBe(false);
@@ -366,10 +368,13 @@ describe('Medical safety gate', () => {
     expect(safety.neatStepRange).toBeNull();
     expect(safety.requiresMedicalDisclaimer).toBe(false);
     expect(safety.requiresDoctorClearance).toBe(false);
+    expect(safety.isYouthLowBmi).toBe(false);
+    expect(safety.isPregnancy).toBe(false);
+    expect(safety.blocksCalorieTargets).toBe(false);
   });
 
   it('applies the PCOS modified-recovery rules', () => {
-    const safety = evaluateSafetyGate({ healthConditions: ['pcos_pcod'] });
+    const safety = evaluateSafetyGate({ healthConditions: ['pcos_pcod'], age: 30, bmi: 22 });
 
     expect(safety.mode).toBe('modified_recovery');
     expect(safety.lowGiMode).toBe(true);
@@ -385,10 +390,12 @@ describe('Medical safety gate', () => {
     expect(safety.neatStepRange).toEqual({ min: 7000, max: 8000 });
     expect(safety.requiresMedicalDisclaimer).toBe(true);
     expect(safety.requiresDoctorClearance).toBe(false);
+    expect(safety.isYouthLowBmi).toBe(false);
+    expect(safety.isPregnancy).toBe(false);
   });
 
   it('applies the hypothyroid cap and TDEE multiplier', () => {
-    const safety = evaluateSafetyGate({ healthConditions: ['hypothyroidism'] });
+    const safety = evaluateSafetyGate({ healthConditions: ['hypothyroidism'], age: 30, bmi: 22 });
 
     expect(safety.mode).toBe('modified_recovery');
     expect(safety.lowGiMode).toBe(false);
@@ -404,6 +411,8 @@ describe('Medical safety gate', () => {
   it('never stacks PCOS + hypothyroid modifiers', () => {
     const safety = evaluateSafetyGate({
       healthConditions: ['pcos_pcod', 'hypothyroidism'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(safety.mode).toBe('modified_recovery');
@@ -422,7 +431,7 @@ describe('Medical safety gate', () => {
       'heart_hypertension',
       'diabetes_insulin',
     ] as const) {
-      const safety = evaluateSafetyGate({ healthConditions: [condition] });
+      const safety = evaluateSafetyGate({ healthConditions: [condition], age: 30, bmi: 22 });
 
       expect(safety.mode, condition).toBe('restricted_general');
       expect(safety.isRestricted, condition).toBe(true);
@@ -444,19 +453,25 @@ describe('Medical safety gate', () => {
   it('lets a red flag outrank a metabolic modifier', () => {
     const safety = evaluateSafetyGate({
       healthConditions: ['pcos_pcod', 'pregnancy'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(safety.mode).toBe('restricted_general');
     expect(safety.deficitCapKcal).toBe(0);
     expect(safety.rpeCap).toBe(7);
+    expect(safety.blocksCalorieTargets).toBe(true);
     // PCOS nutrition support still applies while training stays restricted.
     expect(safety.lowGiMode).toBe(true);
+    expect(safety.isPregnancy).toBe(true);
   });
 
   it('records injuries without changing the medical mode', () => {
     const safety = evaluateSafetyGate({
       healthConditions: ['none'],
       injuryFlags: ['lower_back', 'knee'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(safety.mode).toBe('standard');
@@ -469,10 +484,462 @@ describe('Medical safety gate', () => {
     const safety = evaluateSafetyGate({
       healthConditions: [],
       injuryFlags: ['none'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(safety.activeInjuryFlags).toEqual([]);
     expect(safety.requiresMedicalDisclaimer).toBe(false);
+  });
+
+  // Youth / Low-BMI gate tests
+  describe('Youth / Low-BMI safety gate', () => {
+    it('triggers for age 17 (under 18)', () => {
+      const safety = evaluateSafetyGate({ healthConditions: [], age: 17, bmi: 22 });
+
+      expect(safety.isYouthLowBmi).toBe(true);
+      expect(safety.isRestricted).toBe(true);
+      expect(safety.deficitCapKcal).toBe(0);
+      expect(safety.rpeCap).toBe(7);
+      expect(safety.bannedMethods).toContain('rpt');
+      expect(safety.bannedMethods).toContain('top_backoff');
+      expect(safety.youthLowBmiBanner).toContain('Train under adult and professional supervision');
+      expect(safety.requiresDoctorClearance).toBe(true);
+      expect(safety.requiresMedicalDisclaimer).toBe(true);
+    });
+
+    it('does not trigger for age 18 (18 is allowed)', () => {
+      const safety = evaluateSafetyGate({ healthConditions: [], age: 18, bmi: 22 });
+
+      expect(safety.isYouthLowBmi).toBe(false);
+      expect(safety.isRestricted).toBe(false);
+      expect(safety.deficitCapKcal).toBeNull();
+      expect(safety.rpeCap).toBeNull();
+    });
+
+    it('triggers for BMI 18.4 (under 18.5)', () => {
+      const safety = evaluateSafetyGate({ healthConditions: [], age: 25, bmi: 18.4 });
+
+      expect(safety.isYouthLowBmi).toBe(true);
+      expect(safety.deficitCapKcal).toBe(0);
+      expect(safety.rpeCap).toBe(7);
+    });
+
+    it('does not trigger for BMI 18.5 (18.5 is allowed)', () => {
+      const safety = evaluateSafetyGate({ healthConditions: [], age: 25, bmi: 18.5 });
+
+      expect(safety.isYouthLowBmi).toBe(false);
+      expect(safety.deficitCapKcal).toBeNull();
+      expect(safety.rpeCap).toBeNull();
+    });
+
+    it('blocks calorie deficit for 14-year-old with fat_loss goal', () => {
+      const macros = calculateMacros({
+        gender: 'male',
+        age: 14,
+        heightCm: 165,
+        weightKg: 55,
+        goal: 'fat_loss',
+        daysPerWeek: 4,
+        dietType: 'non_veg',
+        budgetTier: 'moderate',
+        healthConditions: [],
+        injuryFlags: [],
+      });
+
+      expect(macros.safety.isYouthLowBmi).toBe(true);
+      expect(macros.safety.deficitCapKcal).toBe(0);
+      expect(macros.targetCalories).toBe(macros.tdeeKcal); // Maintenance only
+      expect(macros.deficitKcal).toBe(0);
+    });
+  });
+
+  // Pregnancy tests
+  describe('Pregnancy safety gate', () => {
+    it('blocks calorie targets and diet plan generation', () => {
+      const safety = evaluateSafetyGate({ healthConditions: ['pregnancy'], age: 28, bmi: 23 });
+
+      expect(safety.isPregnancy).toBe(true);
+      expect(safety.blocksCalorieTargets).toBe(true);
+      expect(safety.deficitCapKcal).toBe(0);
+      expect(safety.rpeCap).toBe(7);
+      expect(safety.pregnancyBanner).toContain('follow your doctor or dietitian');
+    });
+
+    it('returns maintenance calories in macro engine', () => {
+      const macros = calculateMacros({
+        gender: 'female',
+        age: 28,
+        heightCm: 165,
+        weightKg: 65,
+        goal: 'fat_loss',
+        daysPerWeek: 4,
+        dietType: 'veg',
+        budgetTier: 'moderate',
+        healthConditions: ['pregnancy'],
+        injuryFlags: [],
+      });
+
+      expect(macros.safety.blocksCalorieTargets).toBe(true);
+      expect(macros.targetCalories).toBe(macros.tdeeKcal);
+      expect(macros.goalAdjustmentKcal).toBe(0);
+      expect(macros.safety.pregnancyBanner).toContain('follow your doctor or dietitian');
+    });
+  });
+
+  // Allergen tests
+  describe('Allergen filtering', () => {
+    it('filters milk allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['milk'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('milk');
+            }
+          }
+        }
+      }
+    });
+
+    it('filters peanut allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['peanut'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('peanut');
+            }
+          }
+        }
+      }
+    });
+
+    it('filters tree_nut allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['tree_nut'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('tree_nut');
+            }
+          }
+        }
+      }
+    });
+
+    it('filters soy allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['soy'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('soy');
+            }
+          }
+        }
+      }
+    });
+
+    it('filters gluten allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['gluten'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('gluten');
+            }
+          }
+        }
+      }
+    });
+
+    it('filters egg allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'eggetarian',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['egg'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('egg');
+            }
+          }
+        }
+      }
+    });
+
+    it('filters fish allergen from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'non_veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: ['fish'],
+        jainDiet: false,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.allergens).not.toContain('fish');
+            }
+          }
+        }
+      }
+    });
+  });
+
+  // Jain diet tests
+  describe('Jain diet filtering', () => {
+    it('excludes non-Jain foods from diet fallback', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: [],
+        jainDiet: true,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.jainSafe).toBe(true);
+            }
+          }
+        }
+      }
+    });
+
+    it('excludes root vegetables (potato, sweet_potato) in Jain mode', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: [],
+        jainDiet: true,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            expect(item.foodId).not.toBe('potato_boiled');
+            expect(item.foodId).not.toBe('sweet_potato');
+          }
+        }
+      }
+    });
+
+    it('excludes fermented foods (curd, idli, sprouts) in Jain mode', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: [],
+        jainDiet: true,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            expect(item.foodId).not.toBe('curd');
+            expect(item.foodId).not.toBe('idli');
+            expect(item.foodId).not.toBe('sprouts');
+          }
+        }
+      }
+    });
+
+    it('excludes animal products (egg, chicken, fish) in Jain mode', () => {
+      const target = {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      };
+
+      const plan = buildDietFallback({
+        dailyTarget: target,
+        dietType: 'non_veg',
+        kitchenSetup: 'home_food',
+        lowGiMode: false,
+        budgetTier: 'moderate',
+        mealsPerDay: 4,
+        allergyFlags: [],
+        jainDiet: true,
+      });
+
+      for (const meal of plan.meals) {
+        for (const option of [meal.primary, ...meal.swaps]) {
+          for (const item of option.items) {
+            const food = INDIAN_FOODS.find((f) => f.id === item.foodId);
+            if (food) {
+              expect(food.jainSafe).toBe(true);
+            }
+          }
+        }
+      }
+    });
   });
 });
 

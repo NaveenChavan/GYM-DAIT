@@ -198,9 +198,12 @@ function getGoalAdjustmentKcal(
 }
 
 export function calculateMacros(input: MacroEngineInput): MacroEngineResult {
+  const bmi = calculateBmi(input.weightKg, input.heightCm);
   const safety = evaluateSafetyGate({
     healthConditions: input.healthConditions,
     injuryFlags: input.injuryFlags,
+    age: input.age,
+    bmi,
   });
   const energy = calculateEnergyExpenditure(input);
   const adjustedWeight = calculateAdjustedWeight(
@@ -210,6 +213,62 @@ export function calculateMacros(input: MacroEngineInput): MacroEngineResult {
 
   const calorieFloorKcal = getCalorieFloor(input.gender);
   const goalAdjustmentKcal = getGoalAdjustmentKcal(input.goal, safety);
+
+  // Pregnancy blocks calorie targets entirely - return maintenance with a banner
+  if (safety.blocksCalorieTargets) {
+    const targetCalories = energy.tdeeKcal;
+    const baseProteinPerKg =
+      input.dietType === 'veg' && input.budgetTier === 'budget' ? 1.45 : 1.7;
+    let targetProteinG = Math.round(
+      baseProteinPerKg * adjustedWeight.calcWeightKg,
+    );
+    if (safety.proteinFloorGPerKg !== null) {
+      targetProteinG = Math.max(
+        targetProteinG,
+        Math.round(safety.proteinFloorGPerKg * adjustedWeight.calcWeightKg),
+      );
+    }
+    const rawFatsG = Math.round(0.7 * adjustedWeight.calcWeightKg);
+    const clampedFatsG = clamp(rawFatsG, MIN_FATS_G, MAX_FATS_G);
+    let targetFatsG = clampedFatsG;
+    let targetCarbsG = Math.floor(
+      (targetCalories - targetProteinG * 4 - targetFatsG * 9) / 4,
+    );
+    if (targetCarbsG < MIN_CARBS_G) {
+      targetCarbsG = MIN_CARBS_G;
+    }
+    const targetFiberG = Math.max(
+      MIN_FIBER_G,
+      Math.round((targetCalories / 1000) * FIBER_G_PER_1000_KCAL),
+    );
+    const macroCaloriesKcal =
+      targetProteinG * 4 + targetCarbsG * 4 + targetFatsG * 9;
+    return {
+      bmi: round1(adjustedWeight.bmi),
+      idealWeightKg:
+        adjustedWeight.idealWeightKg === null
+          ? null
+          : round1(adjustedWeight.idealWeightKg),
+      calcWeightKg: round1(adjustedWeight.calcWeightKg),
+      bmrKcal: energy.bmrKcal,
+      tdeeKcal: energy.tdeeKcal,
+      targetCalories,
+      targetProteinG,
+      targetCarbsG,
+      targetFatsG,
+      targetFiberG,
+      macroCaloriesKcal,
+      goalAdjustmentKcal: 0,
+      calorieFloorKcal,
+      calorieFloorApplied: false,
+      fatClampApplied: clampedFatsG !== rawFatsG,
+      carbFloorApplied: targetCarbsG === MIN_CARBS_G,
+      targetCaloriesAdjustedForCarbs: false,
+      deficitKcal: 0,
+      surplusKcal: 0,
+      safety,
+    };
+  }
 
   const preFloorCalories = energy.tdeeKcal + goalAdjustmentKcal;
   const calorieFloorApplied = preFloorCalories < calorieFloorKcal;

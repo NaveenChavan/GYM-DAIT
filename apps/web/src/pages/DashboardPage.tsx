@@ -4,6 +4,7 @@ import {
   Dumbbell,
   Flame,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   UserRound,
   Utensils,
@@ -66,6 +67,13 @@ export function DashboardPage() {
               Your coach can review logs, edit plans and follow up on WhatsApp.
             </p>
           </div>
+        </div>
+      ) : null}
+
+      {workoutPlan?.plan.safetyBanner ? (
+        <div className="flex items-start gap-2 rounded-xl border border-gym-warning/40 bg-gym-warning/10 p-3 text-sm text-gym-warning">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{workoutPlan.plan.safetyBanner}</p>
         </div>
       ) : null}
 

@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   EXERCISES,
   WorkoutPlanSchema,
+  buildDietFallback,
   buildWorkoutPlan,
   evaluateSafetyGate,
   getAllowedMethods,
   isMethodAllowed,
+  validateDietPlanSafety,
+  validateWorkoutPlanSafety,
   type DaysPerWeek,
+  type DietPlanJSON,
   type Equipment,
   type EquipmentType,
   type ExperienceLevel,
@@ -55,8 +59,8 @@ const EXERCISE_BY_ID = new Map(
 );
 
 function makeInput(
-  overrides: Partial<SplitEngineInput> = {},
-): SplitEngineInput {
+  overrides: Partial<SplitEngineInput & { age: number; bmi: number }> = {},
+): SplitEngineInput & { age: number; bmi: number } {
   return {
     daysPerWeek: 4,
     experienceLevel: 'intermediate',
@@ -66,6 +70,8 @@ function makeInput(
     priorityMuscles: [],
     healthConditions: [],
     injuryFlags: [],
+    age: 30,
+    bmi: 22,
     ...overrides,
   };
 }
@@ -239,7 +245,7 @@ describe('Experience method gating', () => {
   });
 
   it('allows only straight sets for beginners at every tier', () => {
-    const safety = evaluateSafetyGate({ healthConditions: [] });
+    const safety = evaluateSafetyGate({ healthConditions: [], age: 30, bmi: 22 });
     for (const tier of [1, 2, 3] as const) {
       const allowed = getAllowedMethods({
         experienceLevel: 'beginner',
@@ -374,7 +380,7 @@ function gateInput(
     goal: 'hypertrophy',
     sessionMinutes: 60,
     tier: 2,
-    safety: evaluateSafetyGate({ healthConditions: [] }),
+    safety: evaluateSafetyGate({ healthConditions: [], age: 30, bmi: 22 }),
     isPriorityMuscle: false,
     ...overrides,
   };
@@ -450,7 +456,7 @@ describe('Medical volume and RPE caps', () => {
     });
     const plan = buildWorkoutPlan(input);
 
-    expect(plan.safetyBanner).toContain('Consult Your Doctor Before Starting');
+    expect(plan.safetyBanner).toContain('Please follow your doctor or dietitian');
     for (const exercise of allExercises(plan)) {
       expect(exercise.targetRpe).toBeLessThanOrEqual(7);
       expect([
@@ -530,12 +536,16 @@ describe('Method permission matrix', () => {
   });
 
   it('gates drop sets on priority isolation and medical status', () => {
-    const pcos = evaluateSafetyGate({ healthConditions: ['pcos_pcod'] });
+    const pcos = evaluateSafetyGate({ healthConditions: ['pcos_pcod'], age: 30, bmi: 22 });
     const both = evaluateSafetyGate({
       healthConditions: ['pcos_pcod', 'hypothyroidism'],
+      age: 30,
+      bmi: 22,
     });
     const restricted = evaluateSafetyGate({
       healthConditions: ['pregnancy'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(
@@ -583,9 +593,11 @@ describe('Method permission matrix', () => {
   });
 
   it('allows giant sets only for healthy 40-minute fat-loss clients', () => {
-    const pcos = evaluateSafetyGate({ healthConditions: ['pcos_pcod'] });
+    const pcos = evaluateSafetyGate({ healthConditions: ['pcos_pcod'], age: 30, bmi: 22 });
     const restricted = evaluateSafetyGate({
       healthConditions: ['pregnancy'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(
@@ -680,6 +692,8 @@ describe('Method permission matrix', () => {
   it('blocks RPT and top-back-off in restricted mode', () => {
     const restricted = evaluateSafetyGate({
       healthConditions: ['pregnancy'],
+      age: 30,
+      bmi: 22,
     });
 
     expect(
@@ -707,9 +721,13 @@ describe('Method permission matrix', () => {
   it('removes blocked methods from the allowed-method list', () => {
     const both = evaluateSafetyGate({
       healthConditions: ['pcos_pcod', 'hypothyroidism'],
+      age: 30,
+      bmi: 22,
     });
     const restricted = evaluateSafetyGate({
       healthConditions: ['pregnancy'],
+      age: 30,
+      bmi: 22,
     });
 
     const bothTierThree = getAllowedMethods(
@@ -891,5 +909,208 @@ describe('Superset pairing', () => {
         ).toBe(true);
       }
     }
+  });
+});
+
+// Coach plan edit safety validation tests
+describe('Coach plan edit safety validation', () => {
+  const standardSafety = evaluateSafetyGate({
+    healthConditions: [],
+    age: 30,
+    bmi: 22,
+  });
+
+  function baseWorkoutPlan(): WorkoutPlanJSON {
+    return buildWorkoutPlan(makeInput());
+  }
+
+  function baseDietPlan(): DietPlanJSON {
+    return buildDietFallback({
+      dailyTarget: {
+        calories: 2000,
+        proteinG: 120,
+        carbsG: 200,
+        fatsG: 70,
+        fiberG: 28,
+      },
+      dietType: 'veg',
+      kitchenSetup: 'home_food',
+      lowGiMode: false,
+      budgetTier: 'moderate',
+      mealsPerDay: 4,
+      allergyFlags: [],
+      jainDiet: false,
+    });
+  }
+
+  function dietContext(
+    overrides: Partial<Parameters<typeof validateDietPlanSafety>[1]> = {},
+  ): Parameters<typeof validateDietPlanSafety>[1] {
+    return {
+      safety: standardSafety,
+      calorieFloorKcal: 1200,
+      tdeeKcal: 2200,
+      allergyFlags: [],
+      jainDiet: false,
+      ...overrides,
+    };
+  }
+
+  it('accepts a plan produced by the engine', () => {
+    expect(
+      validateWorkoutPlanSafety(baseWorkoutPlan(), standardSafety),
+    ).toBeNull();
+    expect(validateDietPlanSafety(baseDietPlan(), dietContext())).toBeNull();
+  });
+
+  it('rejects a banned training method', () => {
+    const safety = evaluateSafetyGate({
+      healthConditions: ['pregnancy'],
+      age: 30,
+      bmi: 23,
+    });
+    const plan = baseWorkoutPlan();
+    plan.days[0]!.exercises[0]!.method = 'drop_set';
+
+    expect(validateWorkoutPlanSafety(plan, safety)?.message).toContain(
+      'drop_set',
+    );
+  });
+
+  it('rejects an RPE above the safety cap', () => {
+    const safety = evaluateSafetyGate({
+      healthConditions: [],
+      age: 17,
+      bmi: 22,
+    });
+    const plan = baseWorkoutPlan();
+    // Strip methods the youth gate also bans so the RPE check is reached.
+    for (const day of plan.days) {
+      for (const exercise of day.exercises) {
+        exercise.method = 'straight';
+      }
+    }
+    plan.days[0]!.exercises[0]!.targetRpe = 8;
+
+    expect(validateWorkoutPlanSafety(plan, safety)?.message).toContain(
+      'safety cap of 7',
+    );
+  });
+
+  it('rejects an exercise contraindicated by an active injury', () => {
+    const safety = evaluateSafetyGate({
+      healthConditions: [],
+      injuryFlags: ['lower_back'],
+      age: 30,
+      bmi: 22,
+    });
+    const plan = baseWorkoutPlan();
+    const exercise = plan.days[0]!.exercises[0]!;
+    exercise.exerciseId = 'conventional_deadlift';
+    exercise.name = 'Conventional Deadlift';
+
+    expect(validateWorkoutPlanSafety(plan, safety)?.message).toContain(
+      'lower_back',
+    );
+  });
+
+  it('rejects a diet plan below the calorie floor', () => {
+    const plan = baseDietPlan();
+
+    expect(
+      validateDietPlanSafety(plan, dietContext({ calorieFloorKcal: 2100 }))
+        ?.message,
+    ).toContain('daily floor of 2100');
+  });
+
+  it('rejects a diet plan with a deficit when the deficit cap is zero', () => {
+    const safety = evaluateSafetyGate({
+      healthConditions: [],
+      age: 17,
+      bmi: 22,
+    });
+    const plan = baseDietPlan();
+
+    expect(
+      validateDietPlanSafety(plan, dietContext({ safety, tdeeKcal: 2200 }))
+        ?.message,
+    ).toContain('deficit');
+  });
+
+  it('rejects any diet plan for a pregnant client', () => {
+    const safety = evaluateSafetyGate({
+      healthConditions: ['pregnancy'],
+      age: 28,
+      bmi: 23,
+    });
+    const plan = baseDietPlan();
+
+    expect(
+      validateDietPlanSafety(plan, dietContext({ safety }))?.message,
+    ).toContain('blocked for pregnancy');
+  });
+
+  const ALLERGEN_FOODS = [
+    ['milk', 'paneer'],
+    ['peanut', 'peanut_butter'],
+    ['tree_nut', 'almonds'],
+    ['soy', 'soya_chunks'],
+    ['gluten', 'wheat_roti'],
+    ['egg', 'whole_egg'],
+    ['fish', 'fish_rohu'],
+  ] as const;
+
+  it.each(ALLERGEN_FOODS)(
+    'rejects %s allergen in a primary meal',
+    (allergen, foodId) => {
+      const plan = baseDietPlan();
+      plan.meals[0]!.primary.items[0]!.foodId = foodId;
+
+      const violation = validateDietPlanSafety(
+        plan,
+        dietContext({ allergyFlags: [allergen] }),
+      );
+
+      expect(violation?.message).toContain(allergen);
+    },
+  );
+
+  it.each(ALLERGEN_FOODS)(
+    'rejects %s allergen in a swap',
+    (allergen, foodId) => {
+      const plan = baseDietPlan();
+      plan.meals[0]!.swaps[0]!.items[0]!.foodId = foodId;
+
+      const violation = validateDietPlanSafety(
+        plan,
+        dietContext({ allergyFlags: [allergen] }),
+      );
+
+      expect(violation?.message).toContain(allergen);
+    },
+  );
+
+  it('rejects non-Jain food in a primary meal', () => {
+    const plan = baseDietPlan();
+    plan.meals[0]!.primary.items[0]!.foodId = 'potato_boiled';
+
+    const violation = validateDietPlanSafety(
+      plan,
+      dietContext({ jainDiet: true }),
+    );
+
+    expect(violation?.message).toContain('not Jain-safe');
+  });
+
+  it('rejects non-Jain food in a swap', () => {
+    const plan = baseDietPlan();
+    plan.meals[0]!.swaps[0]!.items[0]!.foodId = 'curd';
+
+    const violation = validateDietPlanSafety(
+      plan,
+      dietContext({ jainDiet: true }),
+    );
+
+    expect(violation?.message).toContain('not Jain-safe');
   });
 });

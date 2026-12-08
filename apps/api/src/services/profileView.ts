@@ -1,4 +1,5 @@
 import type {
+  AllergyFlag,
   BudgetTier,
   DietType,
   Equipment,
@@ -28,9 +29,11 @@ export interface ClientProfileView {
   priorityMuscles: readonly string[];
   healthConditions: readonly string[];
   injuryFlags: readonly string[];
+  allergyFlags: readonly AllergyFlag[];
   medicalDisclaimerAccepted: boolean;
   medicalSafetyMode: MedicalSafetyMode;
   dietType: DietType;
+  jainDiet: boolean;
   kitchenSetup: KitchenSetup;
   mealsPerDay: number;
   budgetTier: BudgetTier;
@@ -71,9 +74,11 @@ export function serializeProfile(row: ClientProfileRow): ClientProfileView {
     priorityMuscles: parseJsonArray(row.priorityMusclesJson),
     healthConditions: parseJsonArray(row.healthConditionsJson),
     injuryFlags: parseJsonArray(row.injuryFlagsJson),
+    allergyFlags: parseJsonArray(row.allergyFlagsJson) as readonly AllergyFlag[],
     medicalDisclaimerAccepted: row.medicalDisclaimerAccepted === 1,
     medicalSafetyMode: row.medicalSafetyMode,
     dietType: row.dietType,
+    jainDiet: row.jainDiet === 1,
     kitchenSetup: row.kitchenSetup,
     mealsPerDay: row.mealsPerDay,
     budgetTier: row.budgetTier,

@@ -2,6 +2,7 @@ import {
   DietPlanSchema,
   INDIAN_FOODS,
   buildDietFallback,
+  type AllergyFlag,
   type BudgetTier,
   type DailyNutritionTarget,
   type DietPlanJSON,
@@ -28,6 +29,8 @@ export interface DietAssemblerInput {
   lowGiMode: boolean;
   budgetTier: BudgetTier;
   mealsPerDay: MealsPerDay;
+  allergyFlags?: readonly AllergyFlag[];
+  jainDiet?: boolean;
 }
 
 export interface DietAssemblerResult {
@@ -61,6 +64,19 @@ function allowedFoods(input: DietAssemblerInput): readonly (typeof INDIAN_FOODS)
       return false;
     }
     if (input.lowGiMode && food.glycemicIndex > 55 && food.carbsG > 5) {
+      return false;
+    }
+    // Allergy filtering: exclude foods containing any of the user's allergens
+    if (input.allergyFlags && input.allergyFlags.length > 0) {
+      const hasAllergen = input.allergyFlags.some((allergen) =>
+        food.allergens.includes(allergen),
+      );
+      if (hasAllergen) {
+        return false;
+      }
+    }
+    // Jain diet filtering: only allow jainSafe foods
+    if (input.jainDiet && !food.jainSafe) {
       return false;
     }
     return true;
@@ -120,6 +136,8 @@ function fallback(
       lowGiMode: input.lowGiMode,
       budgetTier: input.budgetTier,
       mealsPerDay: input.mealsPerDay,
+      allergyFlags: input.allergyFlags,
+      jainDiet: input.jainDiet,
     }),
     source: 'fallback',
     fallbackReason: reason,

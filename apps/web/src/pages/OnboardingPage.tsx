@@ -125,12 +125,15 @@ export function OnboardingPage() {
           coachingNotes: result.workoutPlan.safetyBanner || null,
           plan: result.workoutPlan,
         },
-        dietPlan: {
-          id: result.planIds.dietPlanId,
-          approvalStatus: result.approvalStatus,
-          lowGiMode: result.dietPlan.lowGiMode,
-          plan: result.dietPlan,
-        },
+        dietPlan:
+          result.dietPlan && result.planIds.dietPlanId
+            ? {
+                id: result.planIds.dietPlanId,
+                approvalStatus: result.approvalStatus,
+                lowGiMode: result.dietPlan.lowGiMode,
+                plan: result.dietPlan,
+              }
+            : null,
         lastWeightsByExercise: {},
       });
     } catch {

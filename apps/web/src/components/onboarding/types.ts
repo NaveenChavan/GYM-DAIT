@@ -1,4 +1,5 @@
 import type {
+  AllergyFlag,
   BudgetTier,
   DaysPerWeek,
   DietType,
@@ -29,6 +30,7 @@ export interface OnboardingDraft {
   weightKg: string;
   healthConditions: HealthFlag[];
   injuryFlags: InjuryFlagValue[];
+  allergyFlags: AllergyFlag[];
   disclaimerAccepted: boolean;
   goal: Goal;
   experienceLevel: ExperienceLevel;
@@ -42,6 +44,7 @@ export interface OnboardingDraft {
   deadliftKg: string;
   trackingMode: TrackingMode;
   dietType: DietType;
+  jainDiet: boolean;
   kitchenSetup: KitchenSetup;
   mealsPerDay: MealsPerDay;
   budgetTier: BudgetTier;
@@ -66,6 +69,7 @@ export const INITIAL_DRAFT: OnboardingDraft = {
   weightKg: '75',
   healthConditions: [],
   injuryFlags: [],
+  allergyFlags: [],
   disclaimerAccepted: false,
   goal: 'hypertrophy',
   experienceLevel: 'beginner',
@@ -79,6 +83,7 @@ export const INITIAL_DRAFT: OnboardingDraft = {
   deadliftKg: '',
   trackingMode: 'pro_fractional',
   dietType: 'non_veg',
+  jainDiet: false,
   kitchenSetup: 'home_food',
   mealsPerDay: 4,
   budgetTier: 'moderate',

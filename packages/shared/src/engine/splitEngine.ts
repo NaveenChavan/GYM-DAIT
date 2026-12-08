@@ -1655,11 +1655,19 @@ function applyMedicalVolumeReduction(
   }
 }
 
-function buildSafetyBanner(safety: SafetyGateResult): string {
+export function buildSafetyBanner(safety: SafetyGateResult): string {
   const injuryNote =
     safety.activeInjuryFlags.length > 0
       ? ` Injury-safe substitutions applied for: ${safety.activeInjuryFlags.join(', ')}.`
       : '';
+
+  if (safety.isPregnancy) {
+    return `${safety.pregnancyBanner}${injuryNote}`;
+  }
+
+  if (safety.isYouthLowBmi) {
+    return `${safety.youthLowBmiBanner}${injuryNote}`;
+  }
 
   if (safety.isRestricted) {
     return `Consult Your Doctor Before Starting. Training is locked to light-moderate effort (RPE ≤ 7.0); maximal lifting and high-intensity methods are blocked.${injuryNote}`;
@@ -1679,11 +1687,13 @@ function buildSafetyBanner(safety: SafetyGateResult): string {
 }
 
 export function buildWorkoutPlan(
-  input: SplitEngineInput,
+  input: SplitEngineInput & { age: number; bmi: number },
 ): WorkoutPlanJSON {
   const safety = evaluateSafetyGate({
     healthConditions: input.healthConditions ?? [],
     injuryFlags: input.injuryFlags ?? [],
+    age: input.age,
+    bmi: input.bmi,
   });
   const template = getSplitTemplate(input);
   const context = createSelectionContext(input, safety);

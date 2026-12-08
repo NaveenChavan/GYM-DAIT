@@ -29,7 +29,8 @@ export function PlanReveal({
   coachOutcome: CoachLinkOutcome | null;
   onContinue: () => void;
 }) {
-  const target = result.dietPlan.dailyTarget;
+  const dietPlan = result.dietPlan;
+  const target = dietPlan?.dailyTarget ?? null;
   const profile = result.profile;
   const pendingCoach = result.approvalStatus === 'draft_pending_coach';
 
@@ -68,49 +69,62 @@ export function PlanReveal({
         </div>
       ) : null}
 
-      <section className="card space-y-3">
-        <div className="flex items-center gap-2">
-          <Flame className="h-4 w-4 text-gym-primary" />
-          <h2 className="font-semibold">Daily nutrition targets</h2>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: 'Calories', value: target.calories, unit: 'kcal' },
-            { label: 'Protein', value: target.proteinG, unit: 'g' },
-            { label: 'Carbs', value: target.carbsG, unit: 'g' },
-            { label: 'Fats', value: target.fatsG, unit: 'g' },
-            { label: 'Fiber', value: target.fiberG, unit: 'g' },
-            {
-              label: 'TDEE',
-              value: profile?.tdeeKcal ?? target.calories,
-              unit: 'kcal',
-            },
-          ].map((macro) => (
-            <div
-              key={macro.label}
-              className="rounded-xl bg-gym-surface-elevated px-3 py-2 text-center"
-            >
-              <p className="font-mono text-lg font-semibold text-gym-primary">
-                {macro.value}
-              </p>
-              <p className="text-[11px] text-gym-text-dim">
-                {macro.label} · {macro.unit}
-              </p>
-            </div>
-          ))}
-        </div>
-        {profile ? (
-          <p className="text-xs text-gym-text-dim">
-            BMR {profile.bmrKcal} kcal · TDEE {profile.tdeeKcal} kcal ·{' '}
-            {profile.medicalSafetyMode === 'standard'
-              ? 'Standard safety mode'
-              : 'Modified recovery safety mode'}
+      {target && dietPlan ? (
+        <section className="card space-y-3">
+          <div className="flex items-center gap-2">
+            <Flame className="h-4 w-4 text-gym-primary" />
+            <h2 className="font-semibold">Daily nutrition targets</h2>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: 'Calories', value: target.calories, unit: 'kcal' },
+              { label: 'Protein', value: target.proteinG, unit: 'g' },
+              { label: 'Carbs', value: target.carbsG, unit: 'g' },
+              { label: 'Fats', value: target.fatsG, unit: 'g' },
+              { label: 'Fiber', value: target.fiberG, unit: 'g' },
+              {
+                label: 'TDEE',
+                value: profile?.tdeeKcal ?? target.calories,
+                unit: 'kcal',
+              },
+            ].map((macro) => (
+              <div
+                key={macro.label}
+                className="rounded-xl bg-gym-surface-elevated px-3 py-2 text-center"
+              >
+                <p className="font-mono text-lg font-semibold text-gym-primary">
+                  {macro.value}
+                </p>
+                <p className="text-[11px] text-gym-text-dim">
+                  {macro.label} · {macro.unit}
+                </p>
+              </div>
+            ))}
+          </div>
+          {profile ? (
+            <p className="text-xs text-gym-text-dim">
+              BMR {profile.bmrKcal} kcal · TDEE {profile.tdeeKcal} kcal ·{' '}
+              {profile.medicalSafetyMode === 'standard'
+                ? 'Standard safety mode'
+                : 'Modified recovery safety mode'}
+            </p>
+          ) : null}
+          {dietPlan.lowGiMode ? (
+            <span className="badge badge-primary">Low-GI mode enabled</span>
+          ) : null}
+        </section>
+      ) : (
+        <section className="card space-y-2">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-gym-warning" />
+            <h2 className="font-semibold">Nutrition guidance paused</h2>
+          </div>
+          <p className="text-sm text-gym-text-muted">
+            No diet plan is generated during pregnancy. Please follow your
+            doctor or registered dietitian for nutrition guidance.
           </p>
-        ) : null}
-        {result.dietPlan.lowGiMode ? (
-          <span className="badge badge-primary">Low-GI mode enabled</span>
-        ) : null}
-      </section>
+        </section>
+      )}
 
       {result.workoutPlan.safetyBanner ? (
         <div className="flex items-start gap-2 rounded-xl border border-gym-warning/40 bg-gym-warning/10 p-3 text-sm text-gym-warning">
@@ -166,41 +180,43 @@ export function PlanReveal({
         </div>
       </section>
 
-      <section className="card space-y-3">
-        <div className="flex items-center gap-2">
-          <Utensils className="h-4 w-4 text-gym-primary" />
-          <h2 className="font-semibold">Meal blueprint</h2>
-        </div>
-        <p className="text-sm text-gym-text-muted">
-          {result.dietPlan.coachingSummary}
-        </p>
-        <div className="space-y-2">
-          {result.dietPlan.meals.map((meal) => (
-            <div
-              key={meal.mealSlot}
-              className="rounded-xl border border-gym-border bg-gym-surface-elevated p-3"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-medium">{meal.slotLabel}</p>
-                <p className="shrink-0 text-[11px] text-gym-text-dim">
-                  {meal.primary.calories} kcal · {meal.primary.proteinG} g
-                  protein
+      {dietPlan ? (
+        <section className="card space-y-3">
+          <div className="flex items-center gap-2">
+            <Utensils className="h-4 w-4 text-gym-primary" />
+            <h2 className="font-semibold">Meal blueprint</h2>
+          </div>
+          <p className="text-sm text-gym-text-muted">
+            {dietPlan.coachingSummary}
+          </p>
+          <div className="space-y-2">
+            {dietPlan.meals.map((meal) => (
+              <div
+                key={meal.mealSlot}
+                className="rounded-xl border border-gym-border bg-gym-surface-elevated p-3"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm font-medium">{meal.slotLabel}</p>
+                  <p className="shrink-0 text-[11px] text-gym-text-dim">
+                    {meal.primary.calories} kcal · {meal.primary.proteinG} g
+                    protein
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-gym-text-muted">
+                  {meal.primary.label}
+                </p>
+                <p className="mt-1 text-[11px] text-gym-text-dim">
+                  {meal.primary.items
+                    .map((item) => `${item.foodId} ${item.gramsOrUnits}`)
+                    .join(' · ')}
+                  {' · '}
+                  {meal.swaps.length} swaps
                 </p>
               </div>
-              <p className="mt-1 text-xs text-gym-text-muted">
-                {meal.primary.label}
-              </p>
-              <p className="mt-1 text-[11px] text-gym-text-dim">
-                {meal.primary.items
-                  .map((item) => `${item.foodId} ${item.gramsOrUnits}`)
-                  .join(' · ')}
-                {' · '}
-                {meal.swaps.length} swaps
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <button
         type="button"

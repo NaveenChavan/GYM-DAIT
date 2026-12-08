@@ -1,7 +1,24 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { DietPlanJSON, WorkoutPlanJSON } from '@coachos/shared';
+import type {
+  AllergyFlag,
+  DietPlanJSON,
+  SafetyGateInput,
+  SafetyGateResult,
+  WorkoutPlanJSON,
+} from '@coachos/shared';
 import type { Database } from '../db/client';
-import { dietPlans, workoutPlans } from '../db/schema';
+import {
+  clientProfiles,
+  dietPlans,
+  workoutPlans,
+} from '../db/schema';
+import {
+  calculateBmi,
+  evaluateSafetyGate,
+  getCalorieFloor,
+  validateDietPlanSafety,
+  validateWorkoutPlanSafety,
+} from '@coachos/shared';
 
 /**
  * Coach plan overrides. The server always re-validates with the shared Zod
@@ -20,10 +37,44 @@ export type PlanPushResult =
     }
   | {
       ok: false;
-      status: 404;
+      status: 400 | 404;
       code: string;
       message: string;
     };
+
+async function getClientSafety(
+  db: Database,
+  clientId: string,
+): Promise<{ profile: typeof clientProfiles.$inferSelect | null; safety: SafetyGateResult; allergyFlags: string[]; jainDiet: boolean }> {
+  const profile = await db
+    .select()
+    .from(clientProfiles)
+    .where(eq(clientProfiles.userId, clientId))
+    .get();
+
+  if (!profile) {
+    return {
+      profile: null,
+      safety: evaluateSafetyGate({ healthConditions: [], injuryFlags: [], age: 30, bmi: 22 }),
+      allergyFlags: [],
+      jainDiet: false,
+    };
+  }
+
+  const healthConditions = JSON.parse(profile.healthConditionsJson) as string[];
+  const injuryFlags = JSON.parse(profile.injuryFlagsJson) as string[];
+  const allergyFlags = JSON.parse(profile.allergyFlagsJson) as string[];
+  const bmi = calculateBmi(profile.weightKg, profile.heightCm);
+
+  const safety = evaluateSafetyGate({
+    healthConditions: healthConditions as SafetyGateInput['healthConditions'],
+    injuryFlags: injuryFlags as SafetyGateInput['injuryFlags'],
+    age: profile.age,
+    bmi,
+  });
+
+  return { profile, safety, allergyFlags, jainDiet: profile.jainDiet === 1 };
+}
 
 export async function pushWorkoutPlan(
   db: Database,
@@ -47,6 +98,19 @@ export async function pushWorkoutPlan(
       status: 404,
       code: 'NO_ACTIVE_PLAN',
       message: 'Client has no active workout plan to edit.',
+    };
+  }
+
+  // Fetch client safety profile
+  const { safety } = await getClientSafety(db, clientId);
+
+  const workoutViolation = validateWorkoutPlanSafety(plan, safety);
+  if (workoutViolation) {
+    return {
+      ok: false,
+      status: 400,
+      code: workoutViolation.code,
+      message: workoutViolation.message,
     };
   }
 
@@ -88,6 +152,25 @@ export async function pushDietPlan(
       status: 404,
       code: 'NO_ACTIVE_DIET_PLAN',
       message: 'Client has no active diet plan to edit.',
+    };
+  }
+
+  // Fetch client safety profile
+  const { profile, safety, allergyFlags, jainDiet } = await getClientSafety(db, clientId);
+
+  const dietViolation = validateDietPlanSafety(plan, {
+    safety,
+    calorieFloorKcal: getCalorieFloor(profile?.gender ?? 'other'),
+    tdeeKcal: profile?.tdeeKcal ?? 0,
+    allergyFlags: allergyFlags as AllergyFlag[],
+    jainDiet,
+  });
+  if (dietViolation) {
+    return {
+      ok: false,
+      status: 400,
+      code: dietViolation.code,
+      message: dietViolation.message,
     };
   }
 

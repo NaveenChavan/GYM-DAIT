@@ -9,6 +9,7 @@ export * from './schemas';
 export * from './data/exercises.seed';
 export * from './data/indianFoods.seed';
 export * from './engine/safetyGate';
+export * from './engine/planSafety';
 export * from './engine/macroEngine';
 export * from './engine/splitEngine';
 export * from './engine/progression';
